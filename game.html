@@ -67,7 +67,6 @@
   }
   button.green:hover:not(:disabled) { background: #4ade80; }
 
-  /* Top Bar */
   header {
     background: #0b1120;
     border-bottom: 1px solid var(--border);
@@ -115,7 +114,6 @@
     gap: 1.1rem;
   }
 
-  /* Setup View */
   .setup-grid {
     display: grid;
     grid-template-columns: 1.1fr 1fr;
@@ -186,7 +184,6 @@
     background: rgba(56, 189, 248, 0.14);
   }
 
-  /* Sector Picker Bar */
   .sector-bar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -206,7 +203,6 @@
   .sector-title { font-size: 1.02rem; font-weight: 700; display: block; margin-bottom: 0.2rem; }
   .sector-meta { font-size: 0.82rem; color: var(--muted); display: block; }
 
-  /* Question Stage */
   .stage-header {
     display: flex;
     align-items: center;
@@ -228,7 +224,6 @@
   .badge.boss { background: rgba(251, 191, 36, 0.2); color: var(--gold); border-color: rgba(251, 191, 36, 0.55); }
   .badge.type { color: #c7d2fe; background: rgba(129, 140, 248, 0.15); border-color: rgba(129, 140, 248, 0.4); }
 
-  /* Timer */
   .timer-box {
     display: flex;
     align-items: center;
@@ -305,14 +300,12 @@
     word-break: break-word;
   }
 
-  /* Syntax highlighting matching bank/app tokens */
   .syntax-keyword { color: #c084fc; font-weight: 700; }
   .syntax-builtin { color: #38bdf8; }
   .syntax-string  { color: #4ade80; }
   .syntax-number  { color: #fbbf24; }
   .syntax-comment { color: #64748b; font-style: italic; }
 
-  /* Projector Choices / Blanks */
   .choices-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -399,7 +392,6 @@
     font-weight: 700;
   }
 
-  /* Hint & Reveal Banners */
   .banner {
     margin-top: 1rem;
     border-radius: 12px;
@@ -438,7 +430,6 @@
   }
   .action-group { display: flex; gap: 0.65rem; flex-wrap: wrap; }
 
-  /* Scoreboard Dock */
   .scoreboard {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -477,7 +468,6 @@
   .team-controls button.scored-yes { background: var(--green); color: #052e16; border-color: var(--green); }
   .team-controls button.scored-no { background: var(--red); color: #450a0a; border-color: var(--red); }
 
-  /* Summary Table */
   table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; }
   th, td { text-align: left; padding: 0.65rem 0.8rem; border-bottom: 1px solid var(--border); }
   th { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
@@ -520,8 +510,8 @@
   const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   const state = {
-    screen: 'setup', // 'setup' | 'play' | 'summary'
-    mode: 'sectors', // 'sectors' | 'gauntlet'
+    screen: 'setup',
+    mode: 'sectors',
     timerSeconds: 60,
     soundOn: true,
     selectedTopics: new Set(),
@@ -539,9 +529,9 @@
     currentTopic: null,
     hintShown: false,
     revealed: false,
-    overclock: {},     // teamId -> boolean
-    roundResults: {},  // teamId -> 'hit' | 'miss' | null
-    stats: {},         // topicId -> { played, teamHits, teamTotal }
+    overclock: {},
+    roundResults: {},
+    stats: {},
     timeLeft: 60,
     timerMax: 60,
     timerRunning: false,
@@ -583,7 +573,7 @@
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + duration);
-    } catch (_) {}
+    } catch (e) {}
   }
 
   function stopTimer() {
@@ -636,8 +626,29 @@
   }
 
   function initBankCheck() {
-    if (!window.ReviewBank) {
-      app.innerHTML = `<div class="card"><h2>Missing bank.js</h2><p class="muted">Place <code>game.html</code> in the same directory as <code>bank.js</code> and reload.</p></div>`;
+    if (!window.ReviewBank || !Array.isArray(window.ReviewBank.topics)) {
+      app.innerHTML = `
+        <div class="card">
+          <h2>Could not load bank.js</h2>
+          <p class="muted">Make sure <code>game.html</code> is saved in the same folder as <code>bank.js</code>. If you are testing <code>game.html</code> locally from a different folder, select your <code>bank.js</code> file below:</p>
+          <input type="file" id="bank-picker" accept=".js">
+        </div>
+      `;
+      const picker = document.getElementById('bank-picker');
+      if (picker) {
+        picker.onchange = e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const s = document.createElement('script');
+            s.textContent = reader.result;
+            document.head.appendChild(s);
+            boot();
+          };
+          reader.readAsText(file);
+        };
+      }
       return false;
     }
     if (state.selectedTopics.size === 0) {
@@ -699,8 +710,8 @@
       return;
     }
     headerControls.innerHTML = `
-      <span class="pill">Round \${state.round}</span>
-      <button id="sound-btn">\${state.soundOn ? 'Sound: On' : 'Sound: Off'}</button>
+      <span class="pill">Round ${state.round}</span>
+      <button id="sound-btn">${state.soundOn ? 'Sound: On' : 'Sound: Off'}</button>
       <button id="end-game-btn">Class Breakdown</button>
       <button id="setup-btn">Setup</button>
     `;
@@ -729,15 +740,15 @@
           <h2>1. Classroom Teams</h2>
           <p class="muted">Every team solves every round simultaneously on mini-whiteboards so nobody waits around between turns.</p>
           <div class="team-list" id="team-list">
-            \${state.teams.map((t, idx) => `
+            ${state.teams.map((t, idx) => `
               <div class="team-row">
                 <input type="text" data-team="${t.id}" value="${esc(t.name)}" maxlength="24" aria-label="Team ${idx + 1} name">
-                ${state.teams.length > 2 ? `<button data-remove="\${t.id}" title="Remove team">✕</button>` : ''}
+                ${state.teams.length > 2 ? `<button data-remove="${t.id}" title="Remove team">✕</button>` : ''}
               </div>
             `).join('')}
           </div>
           <div class="action-group">
-            <button id="add-team" \${state.teams.length >= 8 ? 'disabled' : ''}>+ Add Team</button>
+            <button id="add-team" ${state.teams.length >= 8 ? 'disabled' : ''}>+ Add Team</button>
             <button id="random-names">Randomize CS Names</button>
           </div>
         </section>
@@ -746,11 +757,11 @@
           <h2>2. Game Format & Timer</h2>
           <p class="muted">Standard topics award <strong>6 pts</strong>; <code>EM_09</code> function builders trigger <strong>10-pt Boss Rounds</strong>.</p>
           <div class="mode-cards">
-            <button class="mode-btn \${state.mode === 'sectors' ? 'active' : ''}" id="mode-sectors">
+            <button class="mode-btn ${state.mode === 'sectors' ? 'active' : ''}" id="mode-sectors">
               <strong>Sector Capture</strong>
               <span>Teams take turns picking which of the 4 midterm sectors the whole class solves next.</span>
             </button>
-            <button class="mode-btn \${state.mode === 'gauntlet' ? 'active' : ''}" id="mode-gauntlet">
+            <button class="mode-btn ${state.mode === 'gauntlet' ? 'active' : ''}" id="mode-gauntlet">
               <strong>Mixed Gauntlet</strong>
               <span>Draws random questions across your selected learning outcomes.</span>
             </button>
@@ -762,15 +773,15 @@
               <div style="font-size:0.85rem;color:var(--muted)">Boss rounds automatically add +30s</div>
             </div>
             <select id="timer-select" style="background:var(--code-bg);color:var(--text);border:1px solid var(--border);padding:0.45rem 0.75rem;border-radius:8px;">
-              <option value="45" \${state.timerSeconds === 45 ? 'selected' : ''}>45 seconds</option>
-              <option value="60" \${state.timerSeconds === 60 ? 'selected' : ''}>60 seconds</option>
-              <option value="90" \${state.timerSeconds === 90 ? 'selected' : ''}>90 seconds</option>
-              <option value="120" \${state.timerSeconds === 120 ? 'selected' : ''}>2 minutes</option>
-              <option value="0" \${state.timerSeconds === 0 ? 'selected' : ''}>No timer</option>
+              <option value="45" ${state.timerSeconds === 45 ? 'selected' : ''}>45 seconds</option>
+              <option value="60" ${state.timerSeconds === 60 ? 'selected' : ''}>60 seconds</option>
+              <option value="90" ${state.timerSeconds === 90 ? 'selected' : ''}>90 seconds</option>
+              <option value="120" ${state.timerSeconds === 120 ? 'selected' : ''}>2 minutes</option>
+              <option value="0" ${state.timerSeconds === 0 ? 'selected' : ''}>No timer</option>
             </select>
           </div>
 
-          \${state.mode === 'gauntlet' ? `
+          ${state.mode === 'gauntlet' ? `
             <div style="margin-top:0.5rem">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <strong>Active Outcomes (${state.selectedTopics.size}/${B.topics.length})</strong>
@@ -782,3 +793,438 @@
               <div class="topic-chips">
                 ${B.topics.map(t => `
                   <button class="chip ${state.selectedTopics.has(t.id) ? 'on' : ''}" data-topic="${t.id}">
+                    ${esc(t.id)} · ${esc(t.name)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div style="margin-top:1.25rem;display:flex;justify-content:flex-end">
+            <button class="primary" id="start-game" style="font-size:1.1rem;padding:0.75rem 1.5rem" ${state.mode === 'gauntlet' && state.selectedTopics.size === 0 ? 'disabled' : ''}>
+              Launch Whiteboard Game →
+            </button>
+          </div>
+        </section>
+      </div>
+    `;
+
+    app.querySelectorAll('input[data-team]').forEach(inp => {
+      inp.oninput = () => {
+        const team = state.teams.find(t => t.id === Number(inp.dataset.team));
+        if (team) team.name = inp.value;
+      };
+    });
+    app.querySelectorAll('button[data-remove]').forEach(btn => {
+      btn.onclick = () => {
+        state.teams = state.teams.filter(t => t.id !== Number(btn.dataset.remove));
+        renderSetup();
+      };
+    });
+    document.getElementById('add-team').onclick = () => {
+      if (state.teams.length >= 8) return;
+      state.teams.push({ id: state.nextTeamId, name: `Team ${state.nextTeamId}`, score: 0 });
+      state.nextTeamId++;
+      renderSetup();
+    };
+    document.getElementById('random-names').onclick = () => {
+      const shuffled = [...CS_NAMES].sort(() => Math.random() - 0.5);
+      state.teams.forEach((t, i) => { t.name = shuffled[i % shuffled.length]; });
+      renderSetup();
+    };
+    document.getElementById('mode-sectors').onclick = () => { state.mode = 'sectors'; renderSetup(); };
+    document.getElementById('mode-gauntlet').onclick = () => { state.mode = 'gauntlet'; renderSetup(); };
+    document.getElementById('timer-select').onchange = e => { state.timerSeconds = Number(e.target.value); };
+
+    if (state.mode === 'gauntlet') {
+      document.getElementById('sel-all').onclick = () => { B.topics.forEach(t => state.selectedTopics.add(t.id)); renderSetup(); };
+      document.getElementById('sel-none').onclick = () => { state.selectedTopics.clear(); renderSetup(); };
+      app.querySelectorAll('button[data-topic]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.topic;
+          if (state.selectedTopics.has(id)) state.selectedTopics.delete(id);
+          else state.selectedTopics.add(id);
+          renderSetup();
+        };
+      });
+    }
+
+    document.getElementById('start-game').onclick = () => {
+      state.teams.forEach((t, i) => { t.name = t.name.trim() || `Team ${i + 1}`; t.score = 0; });
+      state.turnIndex = 0;
+      state.round = 0;
+      state.stats = {};
+      state.currentQ = null;
+      state.screen = 'play';
+      if (state.mode === 'gauntlet') {
+        drawQuestion([...state.selectedTopics]);
+      } else {
+        state.activeSector = SECTORS[0];
+        drawQuestion(SECTORS[0].ids);
+      }
+    };
+  }
+
+  function renderOptionsArea(q) {
+    if (q.type === 'mc' || q.type === 'multi') {
+      const hasMultiline = q.options.some(o => o.includes('\n') || o.length > 38);
+      return `
+        <div class="choices-grid ${hasMultiline ? 'stacked' : ''}">
+          ${q.options.map((opt, idx) => {
+            const isCorrect = q.type === 'mc' ? q.answer === opt : q.answer.includes(opt);
+            const cls = state.revealed ? (isCorrect ? ' correct' : ' dimmed') : '';
+            return `
+              <div class="choice-card${cls}">
+                <span class="choice-letter">${LETTERS[idx]}</span>
+                <pre>${esc(opt)}</pre>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    if (q.type === 'drop' && q.order) {
+      const pool = q.fields[0].options;
+      const correctLetters = q.answer.map(ans => LETTERS[pool.indexOf(ans)]);
+      return `
+        <div>
+          <div style="font-size:0.92rem;color:var(--muted);margin-bottom:0.55rem">
+            Write the letter order on your whiteboard (e.g., <code>B, A, C</code>):
+          </div>
+          <div class="choices-grid stacked">
+            ${pool.map((line, idx) => `
+              <div class="choice-card">
+                <span class="choice-letter">${LETTERS[idx]}</span>
+                <pre>${esc(line)}</pre>
+              </div>
+            `).join('')}
+          </div>
+          ${state.revealed ? `<div style="margin-top:0.65rem;color:#86efac;font-weight:700">Correct order: ${correctLetters.join(' → ')}</div>` : ''}
+        </div>
+      `;
+    }
+
+    if (q.type === 'drop') {
+      return `
+        <div>
+          ${q.fields.map((f, fIdx) => `
+            <div class="blank-group">
+              <div class="blank-title">${fIdx + 1}. ${esc(f.label)}</div>
+              <div class="blank-opts">
+                ${f.options.map((opt, oIdx) => {
+                  const ok = state.revealed && opt === f.answer;
+                  return `<span class="blank-pill ${ok ? 'correct' : ''}"><strong>${LETTERS[oIdx]}:</strong> ${esc(opt)}</span>`;
+                }).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="fill-callout">
+        <strong>Write the exact ${q.multiline ? 'multi-line output' : 'value or output'} on your whiteboard</strong>
+        <span>${q.multiline ? 'Preserve line breaks and spacing.' : 'Do not add quotes unless the code prints them.'}</span>
+      </div>
+    `;
+  }
+
+  function formatRevealedAnswer(q) {
+    if (q.type === 'mc') {
+      const idx = q.options.indexOf(q.answer);
+      return `Option ${LETTERS[idx]}:\n${q.answer}`;
+    }
+    if (q.type === 'multi') {
+      return q.answer.map(a => `[${LETTERS[q.options.indexOf(a)]}] ${a}`).join('\n');
+    }
+    if (q.type === 'drop' && q.order) {
+      return q.answer.join('\n');
+    }
+    if (q.type === 'drop') {
+      return q.fields.map((f, i) => `${i + 1}. ${f.label}: ${q.answer[i]}`).join('\n');
+    }
+    return q.answer;
+  }
+
+  function renderPlay() {
+    const q = state.currentQ;
+    const topic = state.currentTopic;
+    const isBoss = topic.id === 'EM_09';
+    const activeTeam = state.teams[state.turnIndex];
+    const typeLabels = {
+      mc: 'Multiple Choice · Write Letter',
+      multi: 'Select All That Apply · Write Letters',
+      fill: 'Free Response · Exact Trace',
+      drop: q.order ? 'Arrange Lines · Write Order' : 'Complete the Code · Fill Blanks'
+    };
+
+    const hasLeftCol = Boolean(q.code || q.target !== undefined);
+
+    app.innerHTML = `
+      ${state.mode === 'sectors' ? `
+        <div class="sector-bar">
+          ${SECTORS.map(sec => `
+            <button class="sector-card ${state.activeSector?.id === sec.id ? 'active' : ''}" data-sector="${sec.id}">
+              <span class="sector-title">${esc(sec.title)}</span>
+              <span class="sector-meta">${esc(sec.desc)}</span>
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <section class="card">
+        <div class="stage-header">
+          <div class="badges">
+            <span class="badge ${isBoss ? 'boss' : 'pts'}">${isBoss ? '★ 10 PTS · BOSS ROUND' : `${topic.points} PTS`}</span>
+            <span class="badge type">${typeLabels[q.type]}</span>
+            ${state.revealed ? `<span class="badge">${esc(topic.id)} · ${esc(topic.name)}</span>` : `<span class="badge" style="color:var(--muted)">Outcome hidden until reveal</span>`}
+          </div>
+
+          <div class="timer-box">
+            <span class="timer-clock" id="timer-clock">${state.timerSeconds === 0 ? '∞' : formatTime(state.timeLeft)}</span>
+            ${state.timerSeconds > 0 ? `
+              <button id="timer-toggle" style="padding:0.35rem 0.65rem;font-size:0.85rem">${state.timerRunning ? 'Pause' : 'Start'}</button>
+              <button id="timer-plus" style="padding:0.35rem 0.55rem;font-size:0.85rem">+15s</button>
+            ` : ''}
+          </div>
+        </div>
+
+        <div class="timer-bar-wrap"><div class="timer-bar-fill" id="timer-bar" style="width:100%"></div></div>
+
+        <div class="prompt-text">${esc(q.prompt)}</div>
+
+        <div class="stage-body ${hasLeftCol ? '' : 'single-col'}">
+          ${hasLeftCol ? `
+            <div style="display:flex;flex-direction:column;gap:0.85rem">
+              ${q.code ? `<div class="code-panel"><div class="code-label">Python Code</div><pre>${highlight(q.code)}</pre></div>` : ''}
+              ${q.target !== undefined ? `<div class="code-panel"><div class="code-label">Required Output</div><pre>${esc(q.target)}</pre></div>` : ''}
+            </div>
+          ` : ''}
+          <div>${renderOptionsArea(q)}</div>
+        </div>
+
+        ${state.hintShown && !state.revealed ? `
+          <div class="banner hint-box">
+            <h3>Hint Deployed</h3>
+            <p>${esc(window.ReviewBank.hint(q))}</p>
+          </div>
+        ` : ''}
+
+        ${state.revealed ? `
+          <div class="banner reveal-box">
+            <h3>Correct Answer</h3>
+            <div class="reveal-ans"><pre>${esc(formatRevealedAnswer(q))}</pre></div>
+            <p>${esc(q.explanation)}</p>
+          </div>
+        ` : ''}
+
+        <div class="action-bar">
+          <div class="action-group">
+            ${!state.revealed ? `
+              <button class="gold" id="hint-btn" ${state.hintShown ? 'disabled' : ''}>Deploy Hint <span class="kbd">H</span></button>
+              <button class="primary" id="reveal-btn">Reveal Answer <span class="kbd">R</span></button>
+            ` : `
+              <button class="green" id="all-hit-btn">Mark All Correct</button>
+              <button class="primary" id="next-btn">${state.mode === 'sectors' ? `Next Round (${esc(state.teams[(state.turnIndex + 1) % state.teams.length].name)}'s Pick)` : 'Next Question'} <span class="kbd">N</span></button>
+            `}
+          </div>
+          <div style="color:var(--muted);font-size:0.88rem">
+            ${state.mode === 'sectors'
+              ? `Sector selector: <strong style="color:var(--text)">${esc(activeTeam.name)}</strong> (All teams play!)`
+              : `Hotkeys: <span class="kbd">Space</span> Timer · <span class="kbd">H</span> Hint · <span class="kbd">R</span> Reveal · <span class="kbd">N</span> Next`}
+          </div>
+        </div>
+      </section>
+
+      <section class="scoreboard">
+        ${state.teams.map((t, idx) => {
+          const oc = !!state.overclock[t.id];
+          const res = state.roundResults[t.id];
+          const delta = res === 'hit' ? (oc ? topic.points * 2 : topic.points) : (res === 'miss' && oc ? -topic.points : 0);
+          const displayScore = t.score + delta;
+          return `
+            <div class="team-card ${state.mode === 'sectors' && idx === state.turnIndex ? 'turn' : ''} ${oc ? 'overclocked' : ''}">
+              <div class="team-top">
+                <span class="team-name" title="${esc(t.name)}">${esc(t.name)}</span>
+                ${state.mode === 'sectors' && idx === state.turnIndex ? `<span class="team-turn-tag">Picks Sector</span>` : ''}
+              </div>
+              <div class="team-score">
+                ${displayScore}
+                ${delta !== 0 ? `<span style="font-size:1rem;color:${delta > 0 ? 'var(--green)' : 'var(--red)'}">(${delta > 0 ? '+' + delta : delta})</span>` : ''}
+              </div>
+              <div class="team-controls">
+                ${!state.revealed ? `
+                  <button class="${oc ? 'gold' : ''}" data-oc="${t.id}" title="Double points if right, -${topic.points} if wrong">
+                    ${oc ? '⚡ Overclocked (2x)' : '⚡ Overclock'}
+                  </button>
+                ` : `
+                  <button class="${res === 'hit' ? 'scored-yes' : ''}" data-hit="${t.id}">✓ +${oc ? topic.points * 2 : topic.points}</button>
+                  <button class="${res === 'miss' ? 'scored-no' : ''}" data-miss="${t.id}">✗ ${oc ? '-' + topic.points : '0'}</button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </section>
+    `;
+
+    updateTimerUI();
+
+    if (state.mode === 'sectors') {
+      app.querySelectorAll('button[data-sector]').forEach(btn => {
+        btn.onclick = () => {
+          const sec = SECTORS.find(s => s.id === btn.dataset.sector);
+          state.activeSector = sec;
+          drawQuestion(sec.ids);
+        };
+      });
+    }
+
+    if (state.timerSeconds > 0) {
+      document.getElementById('timer-toggle').onclick = () => {
+        if (state.timerRunning) stopTimer();
+        else startTimer();
+        updateTimerUI();
+      };
+      document.getElementById('timer-plus').onclick = () => {
+        state.timeLeft += 15;
+        state.timerMax = Math.max(state.timerMax, state.timeLeft);
+        updateTimerUI();
+      };
+    }
+
+    if (!state.revealed) {
+      document.getElementById('hint-btn').onclick = () => {
+        state.hintShown = true;
+        beep(660, 0.1);
+        renderPlay();
+      };
+      document.getElementById('reveal-btn').onclick = () => {
+        stopTimer();
+        state.revealed = true;
+        beep(780, 0.16);
+        renderPlay();
+      };
+      app.querySelectorAll('button[data-oc]').forEach(btn => {
+        btn.onclick = () => {
+          const id = Number(btn.dataset.oc);
+          state.overclock[id] = !state.overclock[id];
+          renderPlay();
+        };
+      });
+    } else {
+      document.getElementById('all-hit-btn').onclick = () => {
+        state.teams.forEach(t => { state.roundResults[t.id] = 'hit'; });
+        renderPlay();
+      };
+      document.getElementById('next-btn').onclick = () => {
+        if (state.mode === 'sectors') drawQuestion(state.activeSector.ids);
+        else drawQuestion([...state.selectedTopics]);
+      };
+      app.querySelectorAll('button[data-hit]').forEach(btn => {
+        btn.onclick = () => {
+          const id = Number(btn.dataset.hit);
+          state.roundResults[id] = state.roundResults[id] === 'hit' ? null : 'hit';
+          renderPlay();
+        };
+      });
+      app.querySelectorAll('button[data-miss]').forEach(btn => {
+        btn.onclick = () => {
+          const id = Number(btn.dataset.miss);
+          state.roundResults[id] = state.roundResults[id] === 'miss' ? null : 'miss';
+          renderPlay();
+        };
+      });
+    }
+  }
+
+  function renderSummary() {
+    const ranked = [...state.teams].sort((a, b) => b.score - a.score);
+    const playedTopics = window.ReviewBank.topics.filter(t => state.stats[t.id]);
+
+    app.innerHTML = `
+      <div class="setup-grid">
+        <section class="card">
+          <h2>Final Standings</h2>
+          <p class="muted">Completed ${state.round} round${state.round === 1 ? '' : 's'}.</p>
+          <div class="team-list">
+            ${ranked.map((t, i) => `
+              <div class="choice-card ${i === 0 ? 'correct' : ''}" style="align-items:center;justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:0.85rem">
+                  <span class="choice-letter">#${i + 1}</span>
+                  <strong style="font-size:1.2rem">${esc(t.name)}</strong>
+                </div>
+                <span style="font-family:var(--font-mono);font-size:1.5rem;font-weight:800">${t.score} pts</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="action-group" style="margin-top:1rem">
+            <button class="primary" id="back-setup">Play Again</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Class Accuracy by Midterm Outcome</h2>
+          <p class="muted">Use outcomes with lower whiteboard hit rates for a quick mini-lesson before exam day.</p>
+          ${playedTopics.length ? `
+            <table>
+              <thead><tr><th>Outcome</th><th>Rounds</th><th>Whiteboard Hit Rate</th></tr></thead>
+              <tbody>
+                ${playedTopics.map(t => {
+                  const s = state.stats[t.id];
+                  const pct = Math.round((s.hits / s.teams) * 100);
+                  return `<tr><td><strong>${esc(t.id)}</strong> · ${esc(t.name)}</td><td>${s.played}</td><td><strong>${pct}%</strong> (${s.hits}/${s.teams})</td></tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          ` : `<p class="muted">No scored rounds recorded yet.</p>`}
+        </section>
+      </div>
+    `;
+    document.getElementById('back-setup').onclick = () => { state.screen = 'setup'; render(); };
+  }
+
+  function render() {
+    if (!initBankCheck()) return;
+    renderHeader();
+    if (state.screen === 'setup') renderSetup();
+    else if (state.screen === 'play') renderPlay();
+    else renderSummary();
+  }
+
+  function boot() {
+    try {
+      render();
+    } catch (err) {
+      app.innerHTML = `<div class="card"><h2>Error loading game</h2><pre>${esc(err && err.stack ? err.stack : err)}</pre></div>`;
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (state.screen !== 'play' || e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space' && state.timerSeconds > 0) {
+      e.preventDefault();
+      document.getElementById('timer-toggle')?.click();
+    } else if (e.key.toLowerCase() === 'h' && !state.revealed) {
+      document.getElementById('hint-btn')?.click();
+    } else if (e.key.toLowerCase() === 'r' && !state.revealed) {
+      document.getElementById('reveal-btn')?.click();
+    } else if (e.key.toLowerCase() === 'n' && state.revealed) {
+      document.getElementById('next-btn')?.click();
+    }
+  });
+
+  if (document.readyState === 'complete') {
+    boot();
+  } else {
+    window.addEventListener('DOMContentLoaded', boot);
+    window.addEventListener('load', () => {
+      if (!app.innerHTML.trim()) boot();
+    });
+  }
+})();
+</script>
+</body>
+</html>
